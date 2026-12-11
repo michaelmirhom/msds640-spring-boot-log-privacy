@@ -64,9 +64,9 @@ Every slide has full speaker notes with the exact words to say.
 - [ ] GitHub repo home page (after final push, so file list is complete)
 - [ ] Starter `LoginController.java` (no logging)
 - [ ] Terminal: test pass (`Tests run: 1, Failures: 0`, `BUILD SUCCESS`)
-- [ ] Prompt A exact text and generated logging code
-- [ ] Prompt B exact text and generated logging code
-- [ ] Pilot console log A vs. B, same fake request
+- [x] Prompt A exact text and generated logging code
+- [x] Prompt B exact text and generated logging code
+- [x] Pilot console log A vs. B, same fake request
 - [ ] Results CSV / scoring table
 - [ ] Chart 1 and chart 2 as final images
 
