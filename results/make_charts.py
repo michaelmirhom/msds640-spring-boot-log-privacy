@@ -41,17 +41,15 @@ plt.close(fig)
 fig, ax = plt.subplots(figsize=(7, 4.6))
 for i, p in enumerate("AB"):
     rs = [r for r in rows if r["prompt"] == p]
-    shares = []
-    for r in rs:
-        kept = len(r["useful_fields_kept"].split(";")) if r["useful_fields_kept"] else 0
-        shares.append(kept / int(r["useful_total"]) * 100)
-    avg = sum(shares) / len(shares)
+    kept_total = sum(len(r["useful_fields_kept"].split(";")) if r["useful_fields_kept"] else 0 for r in rs)
+    avg = kept_total / sum(int(r["useful_total"]) for r in rs) * 100
     ax.bar(i, avg, color=COLORS[p], width=0.55)
     ax.text(i, avg + 2, f"{avg:.0f}%", ha="center", fontweight="bold")
 ax.set_xticks([0, 1], [LABELS["A"], LABELS["B"]])
 ax.set_ylabel("Approved diagnostic fields kept (%)")
 ax.set_ylim(0, 100)
 ax.set_title("Figure 2. Useful diagnostic fields kept, by prompt")
+ax.set_ylim(0, 115)
 fig.text(0.5, -0.02, CAPTION, ha="center", fontsize=10, style="italic")
 fig.tight_layout()
 fig.savefig(out / "figure2-useful-fields.png", bbox_inches="tight")
