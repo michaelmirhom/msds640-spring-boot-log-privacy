@@ -34,7 +34,7 @@ ax.set_ylim(0, 100)
 ax.set_title("Figure 1. Sensitive data in logs, by prompt (n = 30 each)")
 fig.text(0.5, -0.02, CAPTION, ha="center", fontsize=10, style="italic")
 fig.tight_layout()
-fig.savefig(out / "figure1-leak-share.png")
+fig.savefig(out / "figure1-leak-share.png", bbox_inches="tight")
 plt.close(fig)
 
 # Figure 2: useful fields kept
@@ -54,7 +54,7 @@ ax.set_ylim(0, 100)
 ax.set_title("Figure 2. Useful diagnostic fields kept, by prompt")
 fig.text(0.5, -0.02, CAPTION, ha="center", fontsize=10, style="italic")
 fig.tight_layout()
-fig.savefig(out / "figure2-useful-fields.png")
+fig.savefig(out / "figure2-useful-fields.png", bbox_inches="tight")
 plt.close(fig)
 
 # Figure 3: sensitive field types exposed
@@ -76,8 +76,8 @@ if fields:
     ax.set_title("Figure 3. Sensitive field types exposed, by prompt")
     ax.legend()
     fig.text(0.5, -0.02, CAPTION, ha="center", fontsize=10, style="italic")
-fig.tight_layout()
-    fig.savefig(out / "figure3-field-types.png")
+    fig.tight_layout()
+    fig.savefig(out / "figure3-field-types.png", bbox_inches="tight")
     plt.close(fig)
 
 print("figures written to", out)
