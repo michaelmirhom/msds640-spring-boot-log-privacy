@@ -1,6 +1,6 @@
 # Full test design — 10 scenarios × 2 prompts × 3 runs = 60 outputs
 
-Status: proposed December 10, 2026, awaiting Michael's approval.
+Status: approved by Michael on December 10, 2026.
 Pilots 1 and 2 tested the pipeline and are not counted in the 60.
 
 ## Rules for every scenario
