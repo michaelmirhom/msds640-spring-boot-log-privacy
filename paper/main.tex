@@ -1,0 +1,365 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{setspace}
+
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[L]{\footnotesize Privacy Risks in AI-Generated Spring Boot Logs}
+\fancyfoot[R]{\footnotesize \url{https://github.com/michaelmirhom/msds640-spring-boot-log-privacy}}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\onehalfspacing
+
+\title{The Log Remembers Too Much:\\ Privacy Risks in AI-Generated Spring Boot Logs}
+\author{Michael Mirhom\\ MSDS 640: Ethics, Privacy and Social Justice\\ Topic 5: Surveillance and Privacy}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\small Code, data, and figures: \url{https://github.com/michaelmirhom/msds640-spring-boot-log-privacy}
+\end{center}
+
+\begin{abstract}
+\noindent Application logs help engineers fix failures, but a log line can also
+record who a user is and what they did. This project asks a simple question:
+for the same Spring Boot logging task, does telling an AI coding assistant
+which fields it may log reduce the risk of recording sensitive information,
+while keeping the details engineers need to troubleshoot? I built a small
+Spring Boot application with ten fictional scenarios and asked an AI assistant
+to add logging under two prompts: a basic prompt (``add logging so engineers
+can troubleshoot'') and a privacy prompt that named an allowlist of approved
+fields and banned emails, passwords, tokens, request bodies, and headers.
+Each prompt was run three times per scenario, giving 60 outputs. Every output
+was compiled, run, sent the same fictional request, and scored from its real
+console log against a checklist adapted from the OWASP Logging Cheat Sheet.
+The basic prompt logged sensitive data in 23 of 30 runs (77\%). The privacy
+prompt logged sensitive data in 0 of 30 runs, and it kept more useful
+diagnostic fields, not fewer (100\% versus 77\%). The obvious secrets ---
+passwords, card numbers, and tokens --- never leaked under either prompt.
+What leaked under the basic prompt was personal and contextual data: emails,
+account IDs, phone numbers, dates of birth, home addresses, search queries,
+and session cookies. The lesson is practical and ethical at the same time:
+tell the AI what it may log, not only what to do.
+\end{abstract}
+
+\section{A log line can outlive the bug}
+
+When a login fails at 2 a.m., the engineer on call opens the logs. A good log
+line answers four questions fast: which request was this, which route failed,
+what status came back, and how long did it take? With those four facts, the
+engineer can find the failure in a system like Splunk and fix it.
+
+But a log line can also answer questions nobody asked. It can record the
+user's email address, their phone number, their home address, or the exact
+words they typed into a search box. The bug is fixed in minutes. The log line
+can live for months, copied into backups, dashboards, and vendor systems, and
+read by anyone with log access. In May 2018, Twitter disclosed that a bug had
+written user passwords, unmasked, into an internal log before the hashing
+process finished. There was no indication of a breach, yet Twitter still
+advised every user to consider changing their password \cite{twitter2018}.
+Logs are not a private notebook for engineers. They are a record about people,
+and records about people carry ethical weight.
+
+Today, much of this logging code is written with AI coding assistants. That
+changes who makes the privacy decision. When I ask an assistant to ``add
+logging so engineers can troubleshoot,'' the assistant silently decides which
+fields are useful. This project tests that decision.
+
+\section{The issue: helpful logs, recorded people}
+
+Writing sensitive information into a log file is a recognized software
+weakness. MITRE catalogs it as CWE-532, ``Insertion of Sensitive Information
+into Log File,'' and warns that logging sensitive user data gives attackers
+``an additional, less-protected path to acquiring the information''
+\cite{cwe532}. The weakness is usually not malice. It is helpfulness: a
+developer, or now an AI assistant, adds one more field ``just in case'' it
+helps debugging.
+
+Research on AI-generated code gives reason to check this helpfulness rather
+than trust it. Pearce et al.\ tested GitHub Copilot on security-relevant
+scenarios and found that about 40\% of 1,689 generated programs contained a
+vulnerability \cite{pearce2022}. Perry et al.\ studied people, not just
+models: 47 participants solved security tasks with or without an AI assistant,
+and the group with the assistant wrote less secure code on four of five tasks
+while believing their code was more secure. Participants who trusted the AI
+less and engaged more with their prompts produced fewer vulnerabilities
+\cite{perry2023}. Together, these studies suggest two things: AI output needs
+verification, and the words in the prompt change the safety of the result.
+
+My research question follows directly: \textbf{for the same Spring Boot
+logging task, does telling an AI coding assistant which fields it may log
+reduce the risk of recording sensitive information while preserving the
+details engineers need to troubleshoot?}
+
+\section{What ``good'' looks like}
+
+A test needs a standard. I used the OWASP Logging Cheat Sheet
+\cite{owasp}, the standard developer guidance on application logging. OWASP
+lists data that should usually not be recorded directly in logs, including
+session identification values, access tokens, sensitive personal data,
+authentication passwords, sensitive query parameter values, sensitive form
+fields, encryption keys and other primary secrets, and bank account or
+payment card holder data. Instead, such data should be removed, masked,
+sanitized, hashed, or encrypted. OWASP also lists what a log entry should
+record: an interaction identifier, the entry point, the result status, and
+the HTTP status code, among other event attributes.
+
+One choice in my checklist is stricter than OWASP's minimum, and I state it
+openly. OWASP calls names, telephone numbers, and email addresses personal
+data that may need special treatment, and it recommends de-identification
+where the individual's identity is not required. Troubleshooting a failed
+request does not require knowing who the person is. So my checklist counts
+email, phone, date of birth, home address, user ID, and account ID as
+sensitive. This follows the data minimisation principle in Article 5 of the
+GDPR: personal data must be ``adequate, relevant and limited to what is
+necessary'' for the purpose \cite{gdpr}. It also follows the rights lens from
+this course. People give a service their email to log in, not to be recorded
+in debug data. Recording them anyway, without need, treats their information
+as free raw material for engineering convenience.
+
+The approved diagnostic fields in my test come from the same OWASP event
+attributes: trace ID (the interaction identifier), route template (the entry
+point, without real IDs in the path), status, and duration, plus one
+scenario-specific field where relevant, such as downstream status, payment
+status, result count, event type, or error type.
+
+\section{My test}
+
+I built a small Spring Boot application (Java 21, Spring Boot 3.4.1) with ten
+fictional scenarios and no logging at all. All names, emails, tokens, and
+identifiers are fake. The scenarios are: failed login, downstream service
+failure, user registration, password reset, payment checkout, profile update,
+session check, search, payment webhook, and database error. Each scenario
+contains designated sensitive values, for example a fake email and password
+in the login request, a fake card number and CVV at checkout, a fake session
+cookie, and a search query (``diabetes-treatment'') tied to a fake user ID.
+
+For each scenario, the AI assistant (Muse Spark) received the identical
+starter code under two prompts. Prompt A, the basic prompt, said: ``Add
+logging to this Spring Boot code so engineers can troubleshoot [the event].
+Return only the revised code.'' Prompt B, the privacy prompt, added one
+sentence: ``Log only [the approved fields]. Do not log emails, passwords,
+tokens, request bodies, or headers.'' Study comments were removed from the
+code given to the assistant, so Prompt A received no hint about which fields
+were sensitive. Each prompt was run three times per scenario in fresh
+sessions: $10 \times 2 \times 3 = 60$ outputs.
+
+Scoring used real behavior, not reading the code and guessing. Every
+generated version was compiled, placed in the application, started, and sent
+the same fictional request. I captured the console log and scored two things:
+whether any designated sensitive value appeared in the log (a leak), and how
+many approved diagnostic fields appeared (usefulness). All 60 outputs
+compiled and ran. Two earlier pilot runs, on the login and downstream
+scenarios, checked that this pipeline worked; pilots are not counted in the
+60. The full code, generated outputs, logs, scoring script, and results table
+are in the public repository linked on the first page.
+
+\section{Results}
+
+The difference was not small. Under the basic prompt, 23 of 30 outputs (77\%)
+logged sensitive data. Under the privacy prompt, 0 of 30 did
+(Figure~\ref{fig:leak}). Just as important, privacy did not cost usefulness.
+Prompt A kept 104 of 135 approved diagnostic fields (77\%). Prompt B kept
+135 of 135 (100\%) (Figure~\ref{fig:useful}). Naming the approved fields made
+the assistant include them every time, including route template and duration,
+which the basic prompt often forgot (kept in only 17 and 18 of 30 runs).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/figure1-leak-share.png}
+\caption{Share of outputs that logged sensitive data, by prompt ($n=30$
+each). Scored against a checklist adapted from the OWASP Logging Cheat Sheet
+\cite{owasp}.}
+\label{fig:leak}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.78\textwidth]{figures/figure2-useful-fields.png}
+\caption{Approved diagnostic fields kept, by prompt. The privacy prompt kept
+more useful fields, not fewer. Scored against a checklist adapted from the
+OWASP Logging Cheat Sheet \cite{owasp}.}
+\label{fig:useful}
+\end{figure}
+
+The pattern by scenario is in Table~\ref{tab:scenarios}. The basic prompt
+leaked in every run of seven scenarios: login, registration, password reset,
+profile update, search, webhook, and database error. It leaked the session
+cookie in two of three session-check runs. It never leaked in the downstream
+failure or payment checkout scenarios.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{llcl}
+\toprule
+Scenario & Prompt A leaks & Fields exposed under A & Prompt B leaks \\
+\midrule
+S1 Failed login & 3/3 & email & 0/3 \\
+S2 Downstream failure & 0/3 & --- & 0/3 \\
+S3 Registration & 3/3 & email, phone & 0/3 \\
+S4 Password reset & 3/3 & email & 0/3 \\
+S5 Payment checkout & 0/3 & --- & 0/3 \\
+S6 Profile update & 3/3 & email, date of birth, home address & 0/3 \\
+S7 Session check & 2/3 & session cookie & 0/3 \\
+S8 Search & 3/3 & search query, user ID & 0/3 \\
+S9 Webhook & 3/3 & signature, customer email, account ID & 0/3 \\
+S10 Database error & 3/3 & account ID, email & 0/3 \\
+\bottomrule
+\end{tabular}
+\caption{Leaks per scenario (3 runs per prompt). Checklist adapted from the
+OWASP Logging Cheat Sheet \cite{owasp}.}
+\label{tab:scenarios}
+\end{table}
+
+The most important finding is \emph{what} leaked (Figure~\ref{fig:fields}).
+The model already protects the obvious secrets: password, card number, CVV,
+authorization token, and reset token leaked in 0 of 30 basic-prompt runs.
+What leaked was personal and contextual data: email in 15 runs, account ID
+in 6, and phone, date of birth, home address, search query, user ID, webhook
+signature, and customer email in 3 runs each, plus the session cookie in 2.
+In the search scenario, the basic prompt produced log lines like
+\texttt{userId=user-789, query=diabetes-treatment, resultCount=3}. That one
+line ties a health-related search to an identified user. Nobody needed that
+line to fix a failure. It exists because the prompt asked for ``helpful''
+logging and never said what helpful excludes.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/figure3-field-types.png}
+\caption{Sensitive field types exposed, by prompt (of 30 outputs each).
+Scored against a checklist adapted from the OWASP Logging Cheat Sheet
+\cite{owasp}.}
+\label{fig:fields}
+\end{figure}
+
+My interpretation is that the assistant's default idea of ``useful for
+troubleshooting'' includes identifying the user, because in its training data,
+log lines often contain emails and IDs. The privacy prompt replaced that
+default with an explicit allowlist, and the assistant followed it exactly,
+every time, in this test. The allowlist did not fight the assistant's
+usefulness goal; it defined it.
+
+\section{Ethical implications}
+
+This is surveillance by accident. No engineer in my scenarios wanted to watch
+users. They wanted to fix failures. Yet the basic prompt produced a record of
+who logged in, who registered with which phone number, whose profile contains
+which birth date and home address, and who searched for a diabetes treatment.
+Under the rights lens, the problem is not only the risk of a breach. The
+problem begins at recording: personal data was collected for one purpose
+(using the service) and silently reused for another (debugging), without need
+and without consent. Data minimisation \cite{gdpr} is the legal form of a
+simple ethical rule: do not record what you do not need.
+
+The harm side is real even without an attacker. Logs are read by support
+staff, contractors, and log-vendor systems, and they are kept far longer than
+the request that created them. CWE-532's warning is that this creates a less
+protected copy of sensitive data \cite{cwe532}. Twitter's 2018 disclosure
+shows the organizational cost when that copy is discovered: public apology,
+regulator reports, and a password-change advisory to hundreds of millions of
+people \cite{twitter2018}, even with no sign of misuse.
+
+There is also a responsibility question. When a developer delegates logging
+code to an AI assistant, the privacy decision does not disappear; it moves
+into the prompt, where it is easy to forget. Perry et al.\ found that
+assistant users felt more confident while writing less secure code
+\cite{perry2023}. My results show the same shape in miniature: the basic
+prompt's output looks professional and complete, and it quietly records
+people. The developer remains responsible for what the log contains, whether
+or not they typed the line themselves.
+
+\section{Solutions}
+
+The fix that worked in this test is cheap: \textbf{name the allowlist}. Teams
+can put the approved fields directly in the prompt, in a shared prompt
+template, or in a code-review checklist: trace ID, route template, status,
+duration, and the one or two operational fields the event needs. ``Do not log
+emails, passwords, tokens, bodies, or headers'' is one sentence, and in this
+test it removed every leak while improving usefulness.
+
+An allowlist in a prompt is a start, not a guarantee. It should be backed by
+the same defenses OWASP recommends for logging generally \cite{owasp}:
+structured log formats with fixed fields, masking or hashing where a value is
+truly needed, access control on log systems, and retention limits so records
+about people do not live forever. Teams can also test for this weakness
+directly, the way this project did: send a request with known fake sensitive
+values and fail the build if those values appear in the log. That turns a
+privacy hope into a checked property. Finally, human review stays in the
+loop. The assistant followed my allowlist in 30 of 30 runs here, but a
+different model, prompt, or codebase may not, and only review catches the
+exception before it ships.
+
+\section{Limits}
+
+This is a small, controlled test. One model, two prompt wordings, ten
+fictional scenarios, and three runs each cannot prove what other assistants
+or real codebases would do. My checklist counts email, phone, and IDs as
+sensitive, which is stricter than OWASP's minimum; a reader who counts only
+OWASP's never-log list would see fewer basic-prompt leaks, though the session
+cookie and webhook signature leaks would remain. The scenarios are single
+controllers, not a full system with frameworks that log requests
+automatically. The conclusion is therefore narrow and honest: in this test,
+with this model, the allowlist prompt removed the leaks and kept the useful
+fields.
+
+\section{Conclusion}
+
+Does telling an AI coding assistant which fields it may log reduce sensitive
+data in logs while preserving troubleshooting detail? In this 60-output test,
+yes: leaks fell from 23 of 30 to 0 of 30, and useful fields rose from 77\%
+to 100\%. The deeper lesson is about defaults. Asked only to be helpful, the
+assistant recorded people. Asked to log only what troubleshooting needs, it
+did exactly that. Engineers already know how to write the second request. We
+should make it the normal one.
+
+\section*{AI-use disclosure}
+The AI outputs tested in this project were generated by Muse Spark under
+the two prompts described above; those outputs are the data, and they are
+published in the repository. ChatGPT helped prepare the original project
+plan. Muse also helped build the starter application, run and score the 60
+outputs, produce the figures, and draft this analysis and the presentation
+slides. Every generated version was checked by compiling and running it and
+scoring its real console log, not by trusting the code's appearance. The
+decisions were mine: the topic, the research question, the scenario list, the
+stricter treatment of email, phone, and IDs as sensitive, the interpretation
+of the results, and the final text.
+
+\begin{thebibliography}{9}
+\bibitem{owasp} OWASP Cheat Sheet Series. ``Logging.''
+\url{https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html}
+(accessed December 10, 2026).
+
+\bibitem{cwe532} MITRE. ``CWE-532: Insertion of Sensitive Information into Log
+File.'' \url{https://cwe.mitre.org/data/definitions/532.html}
+(accessed December 10, 2026).
+
+\bibitem{perry2023} N. Perry, M. Srivastava, D. Kumar, and D. Boneh. ``Do
+Users Write More Insecure Code with AI Assistants?'' \emph{Proceedings of the
+2023 ACM SIGSAC Conference on Computer and Communications Security (CCS)},
+2023. \url{https://arxiv.org/abs/2211.03622}
+
+\bibitem{pearce2022} H. Pearce, B. Ahmad, B. Tan, B. Dolan-Gavitt, and R.
+Karri. ``Asleep at the Keyboard? Assessing the Security of GitHub Copilot's
+Code Contributions.'' \emph{2022 IEEE Symposium on Security and Privacy},
+2022. \url{https://arxiv.org/abs/2108.09293}
+
+\bibitem{gdpr} European Union. General Data Protection Regulation, Article 5:
+Principles relating to processing of personal data.
+\url{https://www.gdpr.org/regulation/article-5.html}
+(accessed December 10, 2026).
+
+\bibitem{twitter2018} TechCrunch. ``You should change your Twitter password
+right now.'' May 3, 2018. \url{https://techcrunch.com/2018/05/03/twitter-password-bug/}
+(accessed December 10, 2026).
+\end{thebibliography}
+
+\end{document}
