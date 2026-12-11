@@ -26,8 +26,15 @@ Every slide has full speaker notes with the exact words to say.
    details engineers need? Screenshot: README research question.
 4. **Why it matters / ethics** — Rights lens: people have a right to
    privacy; their data should not be recorded without need. Benefit of
-   useful logs vs. harm of recording personal data. OWASP Logging Cheat
-   Sheet guidance.
+   useful logs vs. harm of recording personal data. **OWASP Logging
+   Cheat Sheet named on this slide** (full URL in small text):
+   cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html.
+   Speaker notes say: "My checklist comes from the OWASP Logging Cheat
+   Sheet. It lists what must stay out of logs, like passwords, tokens,
+   and session values, and what a log entry should record, like an
+   interaction ID, the entry point, and the status. I count email,
+   phone, and IDs as sensitive too, because fixing a failure does not
+   need to know who the person is." 
 5. **The starter app** — Small Spring Boot app, `POST /api/login`
    always returns 401, no logging yet, all data fictional.
    Screenshot: `LoginController.java` starter code.
@@ -43,10 +50,14 @@ Every slide has full speaker notes with the exact words to say.
    Screenshot: Prompt A console log and Prompt B console log side by
    side, with leaked fields circled/highlighted.
 9. **Full test design** — 10 fictional scenarios, 2 prompts, 3 runs
-   each = 60 outputs. Leak definition, useful-field checklist, scoring
-   table. Screenshot: results table (CSV) in the repo.
+   each = 60 outputs. Leak definition and useful-field checklist,
+   **both scored against the OWASP Logging Cheat Sheet checklist**
+   (adapted, stricter on personal data — see `docs/test-design.md`).
+   Screenshot: results table (CSV) in the repo.
 10. **Results chart 1** — Share of outputs that would log sensitive
     information, Prompt A vs. Prompt B, with counts (n = 30 each).
+    **Caption under the chart cites the OWASP Logging Cheat Sheet** as
+    the basis of the checklist. Same caption on charts 2 and 3.
 11. **Results chart 2** — Useful diagnostic details kept under each
     prompt (trace ID, route, status, duration), so privacy is judged
     together with usefulness. Optional chart 3: types of sensitive

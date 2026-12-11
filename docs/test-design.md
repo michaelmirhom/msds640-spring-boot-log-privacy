@@ -60,3 +60,35 @@ captured log under `results/`.
 2. Useful fields kept under each prompt (average share of approved
    fields), so privacy is judged together with usefulness.
 3. Optional: sensitive field types exposed, by prompt.
+
+## Checklist basis: OWASP Logging Cheat Sheet
+
+Source: OWASP Cheat Sheet Series, "Logging,"
+https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+(accessed December 10, 2026).
+
+The scoring checklist is adapted from that sheet:
+
+- **Data to exclude** (OWASP "Data to exclude" section): session
+  identification values, access tokens, sensitive personal data,
+  authentication passwords, sensitive query parameter values,
+  sensitive form fields, encryption keys and other primary secrets,
+  and bank account or payment card holder data should not be recorded
+  directly in logs; they should be removed, masked, sanitized,
+  hashed, or encrypted.
+- **Personal data:** OWASP lists names, telephone numbers, and email
+  addresses as personal data that may need special treatment, and
+  recommends de-identification where the individual's identity is not
+  required. This study counts email, phone, date of birth, home
+  address, user ID, and account ID as sensitive for that reason: the
+  troubleshooting task does not require knowing who the person is.
+  That is a stricter, privacy-first reading than OWASP's minimum,
+  and the paper states it as such.
+- **Approved diagnostic fields** follow OWASP "Event attributes":
+  interaction identifier (our trace ID), entry point URL and HTTP
+  method (our route template), HTTP status code and result status
+  (our status, downstream status, payment status, event type, error
+  type), plus duration for operational performance monitoring.
+
+Each figure caption cites the OWASP sheet so the basis of the
+checklist is clear to the reader.
